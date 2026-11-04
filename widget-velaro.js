@@ -43,8 +43,10 @@ setInterval(function(){var el=document.getElementById('q-step-error');if(!el)ret
         var ok, el = document.getElementById('q-phone-error');
         if (PL_MODO === 'whatsapp') {
             var d = v.replace(/\D/g, ''), t = plVelaroWhats();
-            ok = d.length >= 6 && d.length <= 13 && t.length >= 8 && t.length <= 15;
-            if (el && !ok && v.length > 0) el.textContent = 'Número de WhatsApp inválido';
+            var ddiSel = (document.getElementById('q-ddi') || {}).value || '';
+            var cheio = t !== ddiSel + d.replace(/^0+/, '');   // já veio com o código do país (o próprio ou outro)
+            ok = d.length >= 6 && t.length >= 8 && t.length <= 15 && (cheio || !ddiSel || plTamOk(ddiSel, d.replace(/^0+/, '').length));
+            if (el && !ok && v.length > 0) el.textContent = 'Revisa tu número de WhatsApp: faltan o sobran dígitos';
         } else {
             ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
             if (el && !ok && v.length > 0) el.textContent = 'Correo electrónico inválido';
@@ -65,9 +67,17 @@ setInterval(function(){var el=document.getElementById('q-step-error');if(!el)ret
         var d = ((document.getElementById('q-phone') || {}).value || '').replace(/\D/g, '').replace(/^0+/, '');
         var ddi = sel ? sel.value : '';
         if (!d) return '';
-        if (ddi && d.indexOf(ddi) === 0 && d.length > 10) return d;   // já digitou com o código do país
+        if (ddi && d.indexOf(ddi) === 0 && plTamOk(ddi, d.length - ddi.length)) return d;   // já digitou com o código do país
+        if (ddi && !plTamOk(ddi, d.length)) {   // 03/11/2026: digitou o código de OUTRO país por cima do selecionado (52 + 57...)
+            var ks = Object.keys(PL_TAM);
+            for (var i = 0; i < ks.length; i++) if (d.indexOf(ks[i]) === 0 && plTamOk(ks[i], d.length - ks[i].length)) return d;
+        }
         return ddi + d;
     }
+    // 03/11/2026: tamanho do número sem o código do país. Sem isso entrava número curto ou com código duplicado
+    // e a Meta recusava (131026). País fora da lista segue a regra geral (6 a 13 dígitos).
+    var PL_TAM = { '52':[10], '57':[10], '54':[10,11], '51':[9], '56':[9], '593':[9], '58':[10], '506':[8], '507':[8], '503':[8], '502':[8], '504':[8], '505':[8], '591':[8], '595':[9], '598':[8,9], '53':[8], '34':[9], '1':[10], '55':[10,11] };
+    function plTamOk(ddi, n) { var t = PL_TAM[ddi]; return t ? t.indexOf(n) >= 0 : (n >= 6 && n <= 13); }
     var plPaisPronto = (function () {
         try { var c = sessionStorage.getItem('pl_velaro_pais'); if (c) { PL_PAIS = c; PL_MODO = c === 'US' ? 'email' : 'whatsapp'; return Promise.resolve(c); } } catch (_) {}
         return Promise.race([
